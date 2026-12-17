@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseFlow AI — Фокус пен тапсырмалар трекері</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .progress-ring__circle {
+      transition: stroke-dashoffset 0.35s linear;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 transition-colors duration-200" id="app-body">
+  <div class="max-w-5xl mx-auto px-4 py-6 sm:py-8">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 mb-8">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">PulseFlow <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 align-middle ml-1">AI</span></h1>
+          <p class="text-xs text-slate-500" id="header-subtitle">Ақылды фокус және тапсырма трекері</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="ai-settings-btn" type="button" class="px-3 py-2 rounded-lg text-sm font-medium border border-slate-200 bg-white hover:bg-slate-100 transition flex items-center gap-1.5" title="ЖИ баптаулары">
+          <span>✨</span>
+          <span class="hidden sm:inline">ЖИ-кілт</span>
+        </button>
+        <button id="sound-toggle" type="button" class="px-3 py-2 rounded-lg text-sm font-medium border border-slate-200 bg-white hover:bg-slate-100 transition flex items-center gap-1.5" title="Хабарлама дыбысы">
+          <span id="sound-icon">🔔</span>
+          <span class="hidden sm:inline" id="sound-label">Дыбыс қосулы</span>
+        </button>
+        <button id="theme-toggle" type="button" class="px-3 py-2 rounded-lg text-sm font-medium border border-slate-200 bg-white hover:bg-slate-100 transition flex items-center gap-1.5" title="Тақырыпты ауыстыру">
+          <span id="theme-icon">🌙</span>
+          <span class="hidden sm:inline" id="theme-label">Қараңғы</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Grid -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Left: Pomodoro Timer -->
+      <section id="timer-section" class="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm card-surface">
+        <!-- Mode Tabs -->
+        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 mb-6 mode-tabs-bg">
+          <button type="button" data-mode="focus" class="mode-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-medium transition bg-white text-indigo-600 shadow-sm">
+            Фокус
+          </button>
+          <button type="button" data-mode="short" class="mode-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 hover:text-slate-900">
+            Үзіліс
+          </button>
+          <button type="button" data-mode="long" class="mode-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 hover:text-slate-900">
+            Демалыс
+          </button>
+        </div>
+
+        <!-- Circular Timer -->
+        <div class="relative flex items-center justify-center my-4">
+          <svg class="w-52 h-52 sm:w-56 sm:h-56" viewBox="0 0 220 220">
+            <circle class="text-slate-100 ring-track" stroke="currentColor" stroke-width="10" fill="transparent" r="96" cx="110" cy="110" />
+            <circle id="progress-ring" class="progress-ring__circle text-indigo-600" stroke="currentColor" stroke-width="10" stroke-linecap="round" fill="transparent" r="96" cx="110" cy="110" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span id="timer-display" class="text-4xl sm:text-5xl font-bold tracking-tight tabular-nums">25:00</span>
+            <span id="timer-status" class="text-xs font-medium text-slate-500 mt-1.5">Жұмысқа дайын</span>
+          </div>
+        </div>
+
+        <!-- Active Task Pill -->
+        <div class="mt-4 mb-6 px-3.5 py-2.5 rounded-xl bg-indigo-50/70 border border-indigo-100 text-center active-task-box">
+          <p class="text-[11px] uppercase tracking-wider font-semibold text-indigo-600 mb-0.5">Ағымдағы тапсырма</p>
+          <p id="active-task-title" class="text-sm font-medium text-slate-800 truncate">Тізімнен тапсырманы таңдаңыз</p>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex items-center justify-center gap-3">
+          <button id="reset-btn" type="button" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-100 transition" title="Таймерді қалпына келтіру">
+            Қалпына келтіру
+          </button>
+          <button id="start-pause-btn" type="button" class="flex-1 py-2.5 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+            Бастау
+          </button>
+          <button id="add-minute-btn" type="button" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-100 transition" title="1 минут қосу">
+            +1м
+          </button>
+        </div>
+
+        <!-- Session Stats -->
+        <div class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 stats-border">
+          <span>Аяқталған сессиялар: <strong id="sessions-count" class="text-slate-900 font-semibold stat-value">0</strong></span>
+          <span>Фокуста: <strong id="focus-minutes" class="text-slate-900 font-semibold stat-value">0 мин</strong></span>
+        </div>
+      </section>
+
+      <!-- Right: Task List -->
+      <section id="tasks-section" class="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm card-surface">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-lg font-bold">Жоба тапсырмалары</h2>
+            <p class="text-xs text-slate-500" id="tasks-summary">0 / 0 орындалды</p>
+          </div>
+          <!-- Filters -->
+          <div class="flex items-center gap-1 p-1 rounded-lg bg-slate-100 filter-tabs-bg">
+            <button type="button" data-filter="all" class="filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-slate-900 shadow-sm">Барлығы</button>
+            <button type="button" data-filter="active" class="filter-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900">Белсенді</button>
+            <button type="button" data-filter="done" class="filter-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900">Дайын</button>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden mb-5 progress-track">
+          <div id="tasks-progress-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <!-- Add Task Form -->
+        <form id="task-form" class="flex flex-col sm:flex-row gap-2 mb-5">
+          <input
+            id="task-input"
+            type="text"
+            placeholder="Жаңа тапсырма қосу..."
+            maxlength="120"
+            class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-transparent"
+            required
+          />
+          <div class="flex gap-2">
+            <select id="task-priority" class="px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 select-surface">
+              <option value="high">Жоғары</option>
+              <option value="medium" selected>Орташа</option>
+              <option value="low">Төмен</option>
+            </select>
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition shrink-0">
+              Қосу
+            </button>
+          </div>
+        </form>
+
+        <!-- Task Items -->
+        <ul id="task-list" class="space-y-2.5"></ul>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden py-10 text-center text-sm text-slate-500">
+          Бұл тізімде әзірге тапсырма жоқ. Жоғарыдан алғашқы тапсырманы қосыңыз!
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 stats-border">
+          <span>Белсенді ету үшін тапсырманы басыңыз</span>
+          <button id="clear-done-btn" type="button" class="text-rose-600 hover:text-rose-700 font-medium transition">
+            Орындалғандарды тазалау
+          </button>
+        </div>
+      </section>
+
+      <!-- Bottom Full-Width: AI Assistant -->
+      <section id="ai-section" class="lg:col-span-12 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm card-surface">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center text-sm shadow-sm">✨</div>
+            <div>
+              <h2 class="text-base font-bold">Жобаның ЖИ-көмекшісі</h2>
+              <p class="text-xs text-slate-500" id="ai-mode-badge">Кіріктірілген ақылды жоспарлаушы</p>
+            </div>
+          </div>
+          <button id="ai-coach-btn" type="button" class="px-3.5 py-2 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-semibold border border-violet-200 transition">
+            🎯 Келесі не істеу керек?
+          </button>
+        </div>
+
+        <!-- AI Coach Banner -->
+        <div id="ai-coach-box" class="hidden mb-5 p-4 rounded-xl bg-violet-50/70 border border-violet-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-sm text-slate-800" id="ai-coach-text"></div>
+          <button id="ai-coach-apply-btn" type="button" class="hidden shrink-0 px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold transition">
+            Фокусқа алу
+          </button>
+        </div>
+
+        <!-- AI Goal Decomposer -->
+        <form id="ai-form" class="flex flex-col sm:flex-row gap-2 mb-3">
+          <input
+            id="ai-goal-input"
+            type="text"
+            placeholder="Мақсатыңызды жазыңыз (мысалы: Демалыста визитка-сайтты іске қосу)..."
+            maxlength="160"
+            class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 bg-transparent"
+            required
+          />
+          <button id="ai-generate-btn" type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-sm font-semibold shadow-sm transition shrink-0">
+            ✨ Тапсырмаларға бөлу
+          </button>
+        </form>
+
+        <!-- Quick AI Prompts -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-slate-400">Мысалдар:</span>
+          <button type="button" class="ai-preset-btn px-2.5 py-1 rounded-full border border-slate-200 hover:border-violet-300 hover:text-violet-600 transition" data-goal="Лендинг жасау және жарнаманы іске қосу">Лендинг және жарнама</button>
+          <button type="button" class="ai-preset-btn px-2.5 py-1 rounded-full border border-slate-200 hover:border-violet-300 hover:text-violet-600 transition" data-goal="Клиентке арналған презентация дайындау">Клиентке презентация</button>
+          <button type="button" class="ai-preset-btn px-2.5 py-1 rounded-full border border-slate-200 hover:border-violet-300 hover:text-violet-600 transition" data-goal="Жаңа тақырыпты үйрену және конспект жазу">Тақырыпты үйрену</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mt-8 pt-4 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 stats-border">
+      <span>PulseFlow AI · Жергілікті нұсқа</span>
+      <nav class="flex items-center gap-4">
+        <a href="#timer-section" class="hover:text-indigo-600 transition">Таймер</a>
+        <a href="#tasks-section" class="hover:text-indigo-600 transition">Тапсырмалар</a>
+        <a href="#ai-section" class="hover:text-indigo-600 transition">ЖИ-көмекші</a>
+      </nav>
+    </footer>
+  </div>
+
+  <!-- AI Key Modal -->
+  <div id="ai-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl card-surface">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold">ЖИ баптауы (міндетті емес)</h3>
+        <button id="ai-modal-close" type="button" class="text-slate-400 hover:text-slate-600 text-lg leading-none">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 mb-4">
+        Кіріктірілген ЖИ-жоспарлаушы кілтсіз-ақ бірден жұмыс істейді. Қаласаңыз, нейрожүйе арқылы тапсырма құру үшін өз Gemini API-кілтіңізді енгізе аласыз.
+      </p>
+      <input
+        id="ai-key-input"
+        type="password"
+        placeholder="AIza..."
+        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-transparent"
+      />
+      <div class="flex items-center justify-end gap-2">
+        <button id="ai-key-clear" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium hover:bg-slate-100 transition">Тазалау</button>
+        <button id="ai-key-save" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Сақтау</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg transition-opacity duration-200"></div>
+
+  <script>
+    const STORAGE_KEY = 'pulseflow_ai_kk_v1';
+    const MODES = {
+      focus: { label: 'Фокус', minutes: 25, color: 'text-indigo-600' },
+      short: { label: 'Үзіліс', minutes: 5, color: 'text-emerald-600' },
+      long: { label: 'Демалыс', minutes: 15, color: 'text-sky-600' }
+    };
+
+    const PRIORITY_BADGES = {
+      high: { label: 'Жоғары', cls: 'bg-rose-100 text-rose-700' },
+      medium: { label: 'Орташа', cls: 'bg-amber-100 text-amber-700' },
+      low: { label: 'Төмен', cls: 'bg-slate-100 text-slate-600' }
+    };
+
+    const DEFAULT_STATE = {
+      mode: 'focus',
+      secondsLeft: 25 * 60,
+      totalSeconds: 25 * 60,
+      isRunning: false,
+      sessions: 0,
+      focusMinutes: 0,
+      soundEnabled: true,
+      darkMode: false,
+      filter: 'all',
+      geminiApiKey: '',
+      activeTaskId: 't1',
+      tasks: [
+        { id: 't1', title: 'Жобаның негізгі мақсаттарын анықтау', priority: 'high', done: false },
+        { id: 't2', title: 'Прототипті жинап, жұмысын тексеру', priority: 'medium', done: false },
+        { id: 't3', title: 'Алғашқы 25 минуттық фокус-сессияны өткізу', priority: 'low', done: true }
+      ]
+    };
+
+    let state = loadState();
+    let timerInterval = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...DEFAULT_STATE };
+        const parsed = JSON.parse(raw);
+        return {
+          ...DEFAULT_STATE,
+          ...parsed,
+          isRunning: false,
+          tasks: Array.isArray(parsed.tasks) ? parsed.tasks : DEFAULT_STATE.tasks
+        };
+      } catch (e) {
+        return { ...DEFAULT_STATE };
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          mode: state.mode,
+          secondsLeft: state.secondsLeft,
+          totalSeconds: state.totalSeconds,
+          sessions: state.sessions,
+          focusMinutes: state.focusMinutes,
+          soundEnabled: state.soundEnabled,
+          darkMode: state.darkMode,
+          filter: state.filter,
+          geminiApiKey: state.geminiApiKey,
+          activeTaskId: state.activeTaskId,
+          tasks: state.tasks
+        }));
+      } catch (e) {}
+    }
+
+    // Elements
+    const bodyEl = document.getElementById('app-body');
+    const timerDisplayEl = document.getElementById('timer-display');
+    const timerStatusEl = document.getElementById('timer-status');
+    const progressRingEl = document.getElementById('progress-ring');
+    const startPauseBtn = document.getElementById('start-pause-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const addMinuteBtn = document.getElementById('add-minute-btn');
+    const activeTaskTitleEl = document.getElementById('active-task-title');
+    const sessionsCountEl = document.getElementById('sessions-count');
+    const focusMinutesEl = document.getElementById('focus-minutes');
+    const taskFormEl = document.getElementById('task-form');
+    const taskInputEl = document.getElementById('task-input');
+    const taskPriorityEl = document.getElementById('task-priority');
+    const taskListEl = document.getElementById('task-list');
+    const emptyStateEl = document.getElementById('empty-state');
+    const tasksSummaryEl = document.getElementById('tasks-summary');
+    const tasksProgressBarEl = document.getElementById('tasks-progress-bar');
+    const clearDoneBtn = document.getElementById('clear-done-btn');
+    const soundToggleBtn = document.getElementById('sound-toggle');
+    const soundIconEl = document.getElementById('sound-icon');
+    const soundLabelEl = document.getElementById('sound-label');
+    const themeToggleBtn = document.getElementById('theme-toggle');
+    const themeIconEl = document.getElementById('theme-icon');
+    const themeLabelEl = document.getElementById('theme-label');
+    const toastEl = document.getElementById('toast');
+
+    // Ring geometry
+    const radius = 96;
+    const circumference = 2 * Math.PI * radius;
+    progressRingEl.style.strokeDasharray = `${circumference} ${circumference}`;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => {
+        toastEl.classList.add('hidden');
+      }, 2800);
+    }
+
+    function playBeep() {
+      if (!state.soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.08, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function applyTheme() {
+      const dark = state.darkMode;
+      bodyEl.className = dark
+        ? 'min-h-screen bg-slate-950 text-slate-100 transition-colors duration-200'
+        : 'min-h-screen bg-slate-50 text-slate-900 transition-colors duration-200';
+
+      document.querySelectorAll('.card-surface').forEach(el => {
+        el.classList.toggle('bg-slate-900', dark);
+        el.classList.toggle('border-slate-800', dark);
+        el.classList.toggle('bg-white', !dark);
+        el.classList.toggle('border-slate-200', !dark);
+      });
+
+      document.querySelectorAll('.mode-tabs-bg, .filter-tabs-bg, .progress-track').forEach(el => {
+        el.classList.toggle('bg-slate-800', dark);
+        el.classList.toggle('bg-slate-100', !dark);
+      });
+
+      document.querySelectorAll('.ring-track').forEach(el => {
+        el.classList.toggle('text-slate-800', dark);
+        el.classList.toggle('text-slate-100', !dark);
+      });
+
+      document.querySelectorAll('.stats-border').forEach(el => {
+        el.classList.toggle('border-slate-800', dark);
+        el.classList.toggle('border-slate-100', !dark);
+      });
+
+      document.querySelectorAll('.stat-value').forEach(el => {
+        el.classList.toggle('text-slate-100', dark);
+        el.classList.toggle('text-slate-900', !dark);
+      });
+
+      document.querySelectorAll('.select-surface').forEach(el => {
+        el.classList.toggle('bg-slate-900', dark);
+        el.classList.toggle('border-slate-700', dark);
+        el.classList.toggle('bg-white', !dark);
+        el.classList.toggle('border-slate-200', !dark);
+      });
+
+      [soundToggleBtn, themeToggleBtn, resetBtn, addMinuteBtn, aiSettingsBtn].forEach(btn => {
+        btn.classList.toggle('bg-slate-900', dark);
+        btn.classList.toggle('border-slate-700', dark);
+        btn.classList.toggle('hover:bg-slate-800', dark);
+        btn.classList.toggle('bg-white', !dark);
+        btn.classList.toggle('border-slate-200', !dark);
+        btn.classList.toggle('hover:bg-slate-100', !dark);
+      });
+
+      themeIconEl.textContent = dark ? '☀️' : '🌙';
+      themeLabelEl.textContent = dark ? 'Жарық' : 'Қараңғы';
+    }
+
+    function renderTimer() {
+      timerDisplayEl.textContent = formatTime(state.secondsLeft);
+      const ratio = state.totalSeconds > 0 ? state.secondsLeft / state.totalSeconds : 0;
+      const offset = circumference * (1 - ratio);
+      progressRingEl.style.strokeDashoffset = offset;
+
+      progressRingEl.classList.remove('text-indigo-600', 'text-emerald-600', 'text-sky-600');
+      progressRingEl.classList.add(MODES[state.mode].color);
+
+      startPauseBtn.textContent = state.isRunning ? 'Кідірту' : 'Бастау';
+      timerStatusEl.textContent = state.isRunning
+        ? `${MODES[state.mode].label} жүріп жатыр`
+        : 'Жұмысқа дайын';
+
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        const isCurrent = btn.dataset.mode === state.mode;
+        if (isCurrent) {
+          btn.className = state.darkMode
+            ? 'mode-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-medium transition bg-slate-900 text-indigo-400 shadow-sm'
+            : 'mode-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-medium transition bg-white text-indigo-600 shadow-sm';
+        } else {
+          btn.className = state.darkMode
+            ? 'mode-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-medium transition text-slate-400 hover:text-slate-200'
+            : 'mode-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 hover:text-slate-900';
+        }
+      });
+
+      sessionsCountEl.textContent = state.sessions;
+      focusMinutesEl.textContent = `${state.focusMinutes} мин`;
+
+      soundIconEl.textContent = state.soundEnabled ? '🔔' : '🔕';
+      soundLabelEl.textContent = state.soundEnabled ? 'Дыбыс қосулы' : 'Дыбыс өшірулі';
+    }
+
+    function renderTasks() {
+      const activeTask = state.tasks.find(t => t.id === state.activeTaskId);
+      activeTaskTitleEl.textContent = activeTask ? activeTask.title : 'Тізімнен тапсырманы таңдаңыз';
+
+      const total = state.tasks.length;
+      const doneCount = state.tasks.filter(t => t.done).length;
+      tasksSummaryEl.textContent = `${doneCount} / ${total} орындалды`;
+      const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+      tasksProgressBarEl.style.width = `${pct}%`;
+
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const isCurrent = btn.dataset.filter === state.filter;
+        if (isCurrent) {
+          btn.className = state.darkMode
+            ? 'filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-900 text-slate-100 shadow-sm'
+            : 'filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-slate-900 shadow-sm';
+        } else {
+          btn.className = state.darkMode
+            ? 'filter-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200'
+            : 'filter-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900';
+        }
+      });
+
+      const filtered = state.tasks.filter(t => {
+        if (state.filter === 'active') return !t.done;
+        if (state.filter === 'done') return t.done;
+        return true;
+      });
+
+      taskListEl.innerHTML = '';
+      if (filtered.length === 0) {
+        emptyStateEl.classList.remove('hidden');
+      } else {
+        emptyStateEl.classList.add('hidden');
+      }
+
+      filtered.forEach(task => {
+        const li = document.createElement('li');
+        const isActive = task.id === state.activeTaskId;
+        const baseCls = state.darkMode
+          ? 'flex items-center justify-between gap-3 p-3 rounded-xl border transition cursor-pointer'
+          : 'flex items-center justify-between gap-3 p-3 rounded-xl border transition cursor-pointer';
+        const stateCls = isActive
+          ? (state.darkMode ? 'border-indigo-500 bg-indigo-950/40' : 'border-indigo-400 bg-indigo-50/50')
+          : (state.darkMode ? 'border-slate-800 hover:border-slate-700 bg-slate-900/50' : 'border-slate-200 hover:border-slate-300 bg-white');
+        li.className = `${baseCls} ${stateCls}`;
+
+        const badge = PRIORITY_BADGES[task.priority] || PRIORITY_BADGES.medium;
+
+        li.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <input type="checkbox" ${task.done ? 'checked' : ''} data-action="toggle" data-id="${task.id}"
+              class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0" />
+            <span class="text-sm truncate ${task.done ? 'line-through text-slate-400' : ''}">${escapeHtml(task.title)}</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full ${badge.cls}">${badge.label}</span>
+            <button type="button" data-action="delete" data-id="${task.id}"
+              class="p-1 rounded-lg text-slate-400 hover:text-rose-600 transition" title="Тапсырманы өшіру">
+              ✕
+            </button>
+          </div>
+        `;
+
+        li.addEventListener('click', (e) => {
+          const target = e.target;
+          if (target.dataset.action === 'toggle') {
+            e.stopPropagation();
+            toggleTask(task.id);
+            return;
+          }
+          if (target.dataset.action === 'delete') {
+            e.stopPropagation();
+            deleteTask(task.id);
+            return;
+          }
+          state.activeTaskId = task.id;
+          saveState();
+          renderTasks();
+        });
+
+        taskListEl.appendChild(li);
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function toggleTask(id) {
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      task.done = !task.done;
+      saveState();
+      renderTasks();
+    }
+
+    function deleteTask(id) {
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      if (state.activeTaskId === id) {
+        state.activeTaskId = state.tasks[0] ? state.tasks[0].id : null;
+      }
+      saveState();
+      renderTasks();
+    }
+
+    function switchMode(mode) {
+      stopTimer();
+      state.mode = mode;
+      state.totalSeconds = MODES[mode].minutes * 60;
+      state.secondsLeft = state.totalSeconds;
+      saveState();
+      renderTimer();
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      state.isRunning = false;
+    }
+
+    function startTimer() {
+      if (state.isRunning) return;
+      state.isRunning = true;
+      renderTimer();
+      timerInterval = setInterval(() => {
+        if (state.secondsLeft > 0) {
+          state.secondsLeft -= 1;
+          renderTimer();
+        } else {
+          stopTimer();
+          playBeep();
+          if (state.mode === 'focus') {
+            state.sessions += 1;
+            state.focusMinutes += Math.round(state.totalSeconds / 60);
+            showToast('Фокус-сессия аяқталды! Демалатын уақыт келді.');
+          } else {
+            showToast('Үзіліс аяқталды. Тапсырмаға оралайық!');
+          }
+          state.secondsLeft = state.totalSeconds;
+          saveState();
+          renderTimer();
+        }
+      }, 1000);
+    }
+
+    // Event Listeners
+    startPauseBtn.addEventListener('click', () => {
+      if (state.isRunning) {
+        stopTimer();
+        saveState();
+        renderTimer();
+      } else {
+        startTimer();
+      }
+    });
+
+    resetBtn.addEventListener('click', () => {
+      stopTimer();
+      state.totalSeconds = MODES[state.mode].minutes * 60;
+      state.secondsLeft = state.totalSeconds;
+      saveState();
+      renderTimer();
+    });
+
+    addMinuteBtn.addEventListener('click', () => {
+      state.secondsLeft += 60;
+      state.totalSeconds = Math.max(state.totalSeconds, state.secondsLeft);
+      saveState();
+      renderTimer();
+    });
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+    });
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.filter = btn.dataset.filter;
+        saveState();
+        renderTasks();
+      });
+    });
+
+    taskFormEl.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = taskInputEl.value.trim();
+      if (!title) return;
+      const newTask = {
+        id: 't_' + Date.now(),
+        title,
+        priority: taskPriorityEl.value,
+        done: false
+      };
+      state.tasks.unshift(newTask);
+      if (!state.activeTaskId) state.activeTaskId = newTask.id;
+      taskInputEl.value = '';
+      saveState();
+      renderTasks();
+      showToast('Тапсырма қосылды');
+    });
+
+    clearDoneBtn.addEventListener('click', () => {
+      const hadDone = state.tasks.some(t => t.done);
+      if (!hadDone) {
+        showToast('Орындалған тапсырмалар жоқ');
+        return;
+      }
+      state.tasks = state.tasks.filter(t => !t.done);
+      if (state.activeTaskId && !state.tasks.some(t => t.id === state.activeTaskId)) {
+        state.activeTaskId = state.tasks[0] ? state.tasks[0].id : null;
+      }
+      saveState();
+      renderTasks();
+      showToast('Орындалған тапсырмалар тазаланды');
+    });
+
+    soundToggleBtn.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      saveState();
+      renderTimer();
+    });
+
+    themeToggleBtn.addEventListener('click', () => {
+      state.darkMode = !state.darkMode;
+      saveState();
+      applyTheme();
+      renderTimer();
+      renderTasks();
+    });
+
+    // AI Elements & Logic
+    const aiSettingsBtn = document.getElementById('ai-settings-btn');
+    const aiModal = document.getElementById('ai-modal');
+    const aiModalClose = document.getElementById('ai-modal-close');
+    const aiKeyInput = document.getElementById('ai-key-input');
+    const aiKeySave = document.getElementById('ai-key-save');
+    const aiKeyClear = document.getElementById('ai-key-clear');
+    const aiModeBadge = document.getElementById('ai-mode-badge');
+    const aiForm = document.getElementById('ai-form');
+    const aiGoalInput = document.getElementById('ai-goal-input');
+    const aiGenerateBtn = document.getElementById('ai-generate-btn');
+    const aiCoachBtn = document.getElementById('ai-coach-btn');
+    const aiCoachBox = document.getElementById('ai-coach-box');
+    const aiCoachText = document.getElementById('ai-coach-text');
+    const aiCoachApplyBtn = document.getElementById('ai-coach-apply-btn');
+    let coachRecommendedId = null;
+
+    function updateAiBadge() {
+      aiModeBadge.textContent = state.geminiApiKey
+        ? 'Gemini API қосылған (резервтік жоспарлаушымен)'
+        : 'Кіріктірілген ақылды жоспарлаушы';
+    }
+
+    function localDecomposeGoal(goal) {
+      const g = goal.toLowerCase();
+      if (/(сайт|лендинг|қосымша|код|бағдарлама|бот|сервис|веб)/.test(g)) {
+        return [
+          { title: `Құрылымы мен негізгі функционалын сипаттау: «${goal}»`, priority: 'high' },
+          { title: 'Интерфейс макеті мен негізгі экрандарды дайындау', priority: 'high' },
+          { title: 'Негізгі прототип пен логиканы іске асыру', priority: 'medium' },
+          { title: 'Сценарийлерді тексеріп, қателерді түзету', priority: 'medium' },
+          { title: 'Жобаны жариялау және аналитиканы тексеру', priority: 'low' }
+        ];
+      }
+      if (/(презентац|есеп|сөйлеу|питч|клиент)/.test(g)) {
+        return [
+          { title: `Негізгі тезис пен мақсатты тұжырымдау: «${goal}»`, priority: 'high' },
+          { title: 'Слайдтарға арналған деректер, сандар мен кейстер жинау', priority: 'high' },
+          { title: 'Құрылымын және визуалды акценттерін жасау', priority: 'medium' },
+          { title: 'Таймермен сөйлеуді жаттықтыру', priority: 'low' }
+        ];
+      }
+      if (/(үйрен|оқы|курс|кітап|конспект|емтихан|тест)/.test(g)) {
+        return [
+          { title: `«${goal}» тақырыбын 3–4 негізгі бөлімге бөлу`, priority: 'high' },
+          { title: 'Негізгі теорияны 1–2 фокус-сессияда меңгеру', priority: 'high' },
+          { title: 'Өз сөзіңізбен қысқаша конспект жазу', priority: 'medium' },
+          { title: 'Материалды практикалық тапсырмалармен бекіту', priority: 'medium' }
+        ];
+      }
+      return [
+        { title: `«${goal}» бойынша нәтиже критерийлерін анықтау`, priority: 'high' },
+        { title: 'Қажетті материалдар мен ресурстарды жинау', priority: 'medium' },
+        { title: 'Жұмыстың негізгі кезеңін орындау (2 фокус-сессия)', priority: 'high' },
+        { title: 'Қорытындыны тексеріп, соңғы түзетулер енгізу', priority: 'low' }
+      ];
+    }
+
+    async function generateTasksWithAI(goal) {
+      if (state.geminiApiKey) {
+        try {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.geminiApiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{
+                  parts: [{
+                    text: `«${goal}» мақсатын қазақ тілінде 4-5 қысқа нақты тапсырмаға бөл. ТЕК [{"title":"...","priority":"high"|"medium"|"low"}] түріндегі JSON-массив қайтар.`
+                  }]
+                }]
+              })
+            }
+          );
+          if (res.ok) {
+            const data = await res.json();
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const match = rawText.match(/\[[\s\S]*\]/);
+            if (match) {
+              const items = JSON.parse(match[0]);
+              if (Array.isArray(items) && items.length > 0) {
+                return items.slice(0, 6).map(it => ({
+                  title: String(it.title || '').slice(0, 120) || 'Жаңа тапсырма',
+                  priority: ['high', 'medium', 'low'].includes(it.priority) ? it.priority : 'medium'
+                }));
+              }
+            }
+          }
+        } catch (e) {
+          // Fallback to local planner
+        }
+      }
+      return localDecomposeGoal(goal);
+    }
+
+    aiForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const goal = aiGoalInput.value.trim();
+      if (!goal) return;
+      aiGenerateBtn.disabled = true;
+      aiGenerateBtn.textContent = 'Ойлануда...';
+      try {
+        const generated = await generateTasksWithAI(goal);
+        const now = Date.now();
+        const newTasks = generated.map((item, idx) => ({
+          id: `ai_${now}_${idx}`,
+          title: item.title,
+          priority: item.priority,
+          done: false
+        }));
+        state.tasks = [...newTasks, ...state.tasks];
+        if (newTasks[0]) state.activeTaskId = newTasks[0].id;
+        aiGoalInput.value = '';
+        saveState();
+        renderTasks();
+        showToast(`ЖИ ${newTasks.length} тапсырма қосты`);
+      } finally {
+        aiGenerateBtn.disabled = false;
+        aiGenerateBtn.textContent = '✨ Тапсырмаларға бөлу';
+      }
+    });
+
+    document.querySelectorAll('.ai-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        aiGoalInput.value = btn.dataset.goal;
+        aiGoalInput.focus();
+      });
+    });
+
+    aiCoachBtn.addEventListener('click', () => {
+      const pending = state.tasks.filter(t => !t.done);
+      aiCoachBox.classList.remove('hidden');
+      if (pending.length === 0) {
+        coachRecommendedId = null;
+        aiCoachText.innerHTML = 'Барлық тапсырма орындалды! Керемет нәтиже — төменнен жаңа мақсат қосыңыз немесе үзіліс жасаңыз.';
+        aiCoachApplyBtn.classList.add('hidden');
+        return;
+      }
+      const rank = { high: 0, medium: 1, low: 2 };
+      const sorted = [...pending].sort((a, b) => (rank[a.priority] ?? 1) - (rank[b.priority] ?? 1));
+      const best = sorted[0];
+      coachRecommendedId = best.id;
+      const estMins = pending.length * 25;
+      aiCoachText.innerHTML = `Қалған тапсырмалар: <strong>${pending.length}</strong> (~${estMins} мин фокус). Ең басым тапсырмадан бастауды ұсынамын: <strong>«${escapeHtml(best.title)}»</strong>.`;
+      aiCoachApplyBtn.classList.remove('hidden');
+    });
+
+    aiCoachApplyBtn.addEventListener('click', () => {
+      if (!coachRecommendedId) return;
+      state.activeTaskId = coachRecommendedId;
+      saveState();
+      renderTasks();
+      switchMode('focus');
+      startTimer();
+      showToast('Тапсырма фокусқа алынды, таймер қосылды!');
+    });
+
+    aiSettingsBtn.addEventListener('click', () => {
+      aiKeyInput.value = state.geminiApiKey || '';
+      aiModal.classList.remove('hidden');
+      aiModal.classList.add('flex');
+    });
+
+    aiModalClose.addEventListener('click', () => {
+      aiModal.classList.add('hidden');
+      aiModal.classList.remove('flex');
+    });
+
+    aiKeySave.addEventListener('click', () => {
+      state.geminiApiKey = aiKeyInput.value.trim();
+      saveState();
+      updateAiBadge();
+      aiModal.classList.add('hidden');
+      aiModal.classList.remove('flex');
+      showToast(state.geminiApiKey ? 'Gemini API-кілті сақталды' : 'Кіріктірілген ЖИ қолданылады');
+    });
+
+    aiKeyClear.addEventListener('click', () => {
+      state.geminiApiKey = '';
+      aiKeyInput.value = '';
+      saveState();
+      updateAiBadge();
+      showToast('Кілт тазаланды');
+    });
+
+    updateAiBadge();
+
+    // Init
+    applyTheme();
+    renderTimer();
+    renderTasks();
+  </script>
+</body>
+</html>
